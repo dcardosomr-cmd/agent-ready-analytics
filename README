@@ -1,0 +1,53 @@
+# Agent-Ready Analytics
+
+A dbt project that makes a product analytics warehouse reliable for AI agents, and measures how much it helps.
+
+**Question:** can an LLM agent answer business questions correctly from a data warehouse?
+This project compares three setups on the same set of 20 business questions:
+
+1. **Raw tables**: the agent queries the source data directly
+2. **Documented marts**: dimensional models with contracts, tests and agent-oriented documentation
+3. **Semantic layer**: metrics defined once in MetricFlow, queried through `mf`
+
+> Results: _in progress_
+
+## The data
+
+Synthetic product data for a fictional AI app builder: users, projects, prompts, AI generations,
+deployments and subscriptions. The generator adds realistic problems on purpose (duplicate events,
+retried failures, mixed timezones, refunds, internal test users), because handling them is the point of the modelling.
+
+No real company data is used.
+
+## Stack
+
+| Layer | Tool |
+|---|---|
+| Warehouse | DuckDB (local), BigQuery (optional) |
+| Transformation | dbt Core |
+| Semantic layer | MetricFlow |
+| Agent | Gemini API (free tier) or a local model via Ollama |
+| Evaluation tracking | LangSmith |
+| CI | GitHub Actions |
+
+## Project structure
+
+```
+generator/        Python script that creates the synthetic data
+data/raw/         generated CSVs (not committed)
+dbt_project/
+  models/
+    staging/      one cleaned model per source
+    intermediate/ business logic: sessions, prompt to generation, project journey
+    marts/        facts and dimensions with enforced contracts
+    semantic/     semantic models and metrics
+eval/             questions, agent and evaluation scripts
+```
+
+## Run it
+
+_Instructions coming once the pipeline is complete._
+
+## Author
+
+Duarte Cardoso · [Portfolio](https://www.datascienceportfol.io/dcardosomr) · [LinkedIn](https://www.linkedin.com/in/duartemrc)
