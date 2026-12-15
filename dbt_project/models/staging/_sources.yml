@@ -1,0 +1,24 @@
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Raw event exports from the product, loaded as-is from data/raw/*.csv.
+      Every column is read as text on purpose: timestamps come in several formats
+      and are cleaned in the staging models, not here.
+    config:
+      meta:
+        external_location: "read_csv('../data/raw/{name}.csv', header = true, all_varchar = true)"
+    tables:
+      - name: users
+        description: One row per signup. Internal test users are mixed in (company email domain).
+      - name: projects
+        description: One row per project a user created.
+      - name: prompts
+        description: One row per message sent to the AI. Contains duplicate events from logger retries.
+      - name: generations
+        description: One row per generation attempt. A failed attempt can be retried up to 3 times for the same prompt.
+      - name: deployments
+        description: One row per deployment of a project. Projects can be redeployed.
+      - name: subscription_events
+        description: Subscription lifecycle events (started, upgraded, cancelled, refunded).
