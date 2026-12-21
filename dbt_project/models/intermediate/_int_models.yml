@@ -1,0 +1,50 @@
+version: 2
+
+models:
+  - name: int_generation_attempts
+    description: >
+      One row per prompt: all generation attempts for that prompt collapsed into one.
+      A failure that was retried and then succeeded counts as one successful attempt.
+      This is the grain for the generation success rate.
+    columns:
+      - name: prompt_id
+        data_tests: [unique, not_null]
+      - name: is_successful
+        data_tests: [not_null]
+      - name: attempt_count
+        data_tests: [not_null]
+
+  - name: int_project_first_prompts
+    description: >
+      One row per project that has at least one prompt from a non-internal user.
+      first_prompt_at is the earliest such prompt. deployed_within_14d is true if the
+      project's first deployment happened within 14 days of that first prompt.
+      This is the grain for prompt-to-deploy conversion.
+    columns:
+      - name: project_id
+        data_tests: [unique, not_null]
+      - name: first_prompt_at
+        data_tests: [not_null]
+      - name: deployed_within_14d
+        data_tests: [not_null]
+
+  - name: int_subscription_periods
+    description: >
+      One row per paid subscription period for non-internal users. A period opens on a
+      started or upgraded event and closes at the user's next subscription event.
+      Periods ended by a refund are removed. period_end_at is null for the current period.
+      This is the grain for MRR.
+    columns:
+      - name: subscription_period_id
+        data_tests: [unique, not_null]
+      - name: user_id
+        data_tests: [not_null]
+      - name: monthly_amount_eur
+        data_tests: [not_null]
+      - name: period_start_at
+        data_tests: [not_null]
+      - name: closed_by
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['upgraded', 'cancelled']
