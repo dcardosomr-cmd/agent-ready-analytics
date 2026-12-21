@@ -1,0 +1,115 @@
+version: 2
+
+models:
+  - name: dim_users
+    description: >
+      One row per user, including internal users (filter with is_internal = false).
+      Synonyms: customers, accounts, builders. current_plan is 'free' when the user has no
+      active paid period. converted_within_30d is true if the first paid period (refunds
+      excluded) started within 30 days of signup; use it for free-to-paid conversion.
+    config:
+      contract: {enforced: true}
+    columns:
+      - name: user_id
+        data_type: varchar
+        constraints: [{type: not_null}, {type: primary_key}]
+        data_tests: [unique, not_null]
+      - name: signup_at
+        data_type: timestamp
+      - name: email_domain
+        data_type: varchar
+      - name: country_code
+        data_type: varchar
+      - name: is_internal
+        data_type: boolean
+        description: True for employees and test accounts. Exclude these from every business metric.
+      - name: first_paid_at
+        data_type: timestamp
+      - name: current_plan
+        data_type: varchar
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['free', 'pro', 'teams']
+      - name: converted_within_30d
+        data_type: boolean
+
+  - name: fct_generations
+    description: >
+      One row per prompt. Retried failures are already collapsed: is_successful is true if any
+      attempt for the prompt succeeded. Generation success rate = avg(is_successful) over
+      non-internal users. Do NOT compute success rate from raw generation rows; that
+      double-counts retries. Synonyms: AI responses, builds, outputs.
+    config:
+      contract: {enforced: true}
+    columns:
+      - name: prompt_id
+        data_type: varchar
+        constraints: [{type: not_null}, {type: primary_key}]
+        data_tests: [unique, not_null]
+      - name: project_id
+        data_type: varchar
+      - name: user_id
+        data_type: varchar
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_users')
+                field: user_id
+      - name: generated_at
+        data_type: timestamp
+        description: Time of the first attempt, in UTC.
+      - name: attempt_count
+        data_type: bigint
+      - name: was_retried
+        data_type: boolean
+      - name: is_successful
+        data_type: boolean
+      - name: model_name
+        data_type: varchar
+        description: Model used on the final attempt.
+      - name: is_internal_user
+        data_type: boolean
+
+  - name: fct_deployments
+    description: >
+      One row per deployment of a project. A project can be deployed many times; for
+      prompt-to-deploy conversion use the first deployment per project. Synonyms: publishes, launches.
+    config:
+      contract: {enforced: true}
+    columns:
+      - name: deployment_id
+        data_type: varchar
+        constraints: [{type: not_null}, {type: primary_key}]
+        data_tests: [unique, not_null]
+      - name: project_id
+        data_type: varchar
+      - name: user_id
+        data_type: varchar
+      - name: deployed_at
+        data_type: timestamp
+      - name: is_internal_user
+        data_type: boolean
+
+  - name: fct_subscription_daily
+    description: >
+      One row per paying non-internal user per day. MRR on a day = sum(mrr_eur) for that day.
+      Refunded periods are already excluded. Synonyms: revenue, recurring revenue, paying customers.
+    config:
+      contract: {enforced: true}
+    columns:
+      - name: day
+        data_type: date
+        data_tests: [not_null]
+      - name: user_id
+        data_type: varchar
+      - name: subscription_period_id
+        data_type: varchar
+      - name: plan
+        data_type: varchar
+      - name: mrr_eur
+        data_type: double
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [day, user_id]
