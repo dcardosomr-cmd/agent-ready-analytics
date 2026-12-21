@@ -1,0 +1,122 @@
+version: 2
+
+models:
+  - name: stg_users
+    description: One row per user, deduplicated. Timestamps in UTC. is_internal flags test/employee accounts.
+    columns:
+      - name: user_id
+        data_tests: [unique, not_null]
+      - name: signup_at
+        data_tests: [not_null]
+      - name: is_internal
+        data_tests: [not_null]
+
+  - name: stg_projects
+    description: One row per project.
+    columns:
+      - name: project_id
+        data_tests: [unique, not_null]
+      - name: user_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_users')
+                field: user_id
+      - name: created_at
+        data_tests: [not_null]
+
+  - name: stg_prompts
+    description: One row per prompt sent by a user to a project.
+    columns:
+      - name: prompt_id
+        data_tests: [unique, not_null]
+      - name: project_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_projects')
+                field: project_id
+      - name: user_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_users')
+                field: user_id
+      - name: sent_at
+        data_tests: [not_null]
+
+  - name: stg_generations
+    description: One row per generation attempt, including retries of failed attempts.
+    columns:
+      - name: generation_id
+        data_tests: [unique, not_null]
+      - name: prompt_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_prompts')
+                field: prompt_id
+      - name: generation_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['success', 'failed']
+      - name: is_successful
+        data_tests:
+          - not_null
+      - name: attempt_number
+        data_tests:
+          - not_null
+      - name: generated_at
+        data_tests: [not_null]
+
+  - name: stg_deployments
+    description: One row per deployment of a project.
+    columns:
+      - name: deployment_id
+        data_tests: [unique, not_null]
+      - name: project_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_projects')
+                field: project_id
+      - name: deployed_at
+        data_tests: [not_null]
+
+  - name: stg_subscription_events
+    description: >
+      One row per subscription event. event_type is started, upgraded, cancelled or refunded.
+      amount_eur is the monthly plan price in EUR. Timestamps in UTC.
+    columns:
+      - name: subscription_event_id
+        data_tests: [unique, not_null]
+      - name: user_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_users')
+                field: user_id
+      - name: event_at
+        data_tests: [not_null]
+      - name: event_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['started', 'upgraded', 'cancelled', 'refunded']
+      - name: plan
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['pro', 'teams']
+      - name: amount_eur
+        data_tests: [not_null]
