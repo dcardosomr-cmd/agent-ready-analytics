@@ -1,0 +1,35 @@
+version: 2
+
+models:
+  - name: dim_projects
+    description: >
+      GRAIN: one row per project that has at least one prompt from a non-internal user.
+      Internal users are already excluded. Prompt-to-deploy conversion =
+      avg(deployed_within_14d) over projects, by the month of first_prompt_at.
+    config:
+      contract: {enforced: true}
+      meta:
+        grain: one row per project
+        primary_key: project_id
+        default_filter: none (internal users already removed)
+        synonyms: [projects, apps, builds]
+        example_questions:
+          - What share of projects started in August 2026 were deployed within 14 days?
+    columns:
+      - name: project_id
+        description: Unique project identifier.
+        data_type: varchar
+        constraints: [{type: not_null}, {type: primary_key}]
+        data_tests: [unique, not_null]
+      - name: user_id
+        description: Project owner. Joins to dim_users.user_id.
+        data_type: varchar
+      - name: first_prompt_at
+        description: First prompt in the project from a non-internal user, UTC.
+        data_type: timestamp
+      - name: first_deployed_at
+        description: First deployment of the project, UTC. Null if never deployed.
+        data_type: timestamp
+      - name: deployed_within_14d
+        description: True if first_deployed_at is within 14 days of first_prompt_at.
+        data_type: boolean

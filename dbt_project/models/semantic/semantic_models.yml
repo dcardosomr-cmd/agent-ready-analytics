@@ -1,0 +1,122 @@
+semantic_models:
+  - name: prompt_generations
+    description: One row per prompt, retries collapsed.
+    model: ref('fct_generations')
+    defaults:
+      agg_time_dimension: generated_at
+    entities:
+      - name: prompt
+        type: primary
+        expr: prompt_id
+      - name: user
+        type: foreign
+        expr: user_id
+      - name: project
+        type: foreign
+        expr: project_id
+    dimensions:
+      - name: generated_at
+        type: time
+        type_params:
+          time_granularity: day
+      - name: is_internal_user
+        type: categorical
+      - name: model_name
+        type: categorical
+      - name: was_retried
+        type: categorical
+    measures:
+      - name: prompt_count
+        agg: count
+        expr: prompt_id
+      - name: successful_prompt_count
+        agg: sum
+        expr: case when is_successful then 1 else 0 end
+      - name: distinct_builders
+        agg: count_distinct
+        expr: user_id
+
+  - name: users
+    description: One row per user, internal users included.
+    model: ref('dim_users')
+    defaults:
+      agg_time_dimension: signup_at
+    entities:
+      - name: user
+        type: primary
+        expr: user_id
+    dimensions:
+      - name: signup_at
+        type: time
+        type_params:
+          time_granularity: day
+      - name: is_internal
+        type: categorical
+      - name: country_code
+        type: categorical
+      - name: current_plan
+        type: categorical
+    measures:
+      - name: signup_count
+        agg: count
+        expr: user_id
+      - name: converted_30d_count
+        agg: sum
+        expr: case when converted_within_30d then 1 else 0 end
+
+  - name: projects
+    description: One row per project, internal users already excluded.
+    model: ref('dim_projects')
+    defaults:
+      agg_time_dimension: first_prompt_at
+    entities:
+      - name: project
+        type: primary
+        expr: project_id
+      - name: user
+        type: foreign
+        expr: user_id
+    dimensions:
+      - name: first_prompt_at
+        type: time
+        type_params:
+          time_granularity: day
+    measures:
+      - name: project_count
+        agg: count
+        expr: project_id
+      - name: deployed_14d_count
+        agg: sum
+        expr: case when deployed_within_14d then 1 else 0 end
+
+  - name: subscription_days
+    primary_entity: subscription_day
+    description: One row per paying user per day. Internal users and refunds excluded.
+    model: ref('fct_subscription_daily')
+    defaults:
+      agg_time_dimension: subscription_day
+    entities:
+      - name: user
+        type: foreign
+        expr: user_id
+    dimensions:
+      - name: subscription_day
+        type: time
+        expr: day
+        type_params:
+          time_granularity: day
+      - name: plan
+        type: categorical
+    measures:
+      - name: mrr_eur_sum
+        agg: sum
+        expr: mrr_eur
+        non_additive_dimension:
+          name: subscription_day
+          window_choice: max
+      - name: paying_customer_count
+        agg: count_distinct
+        expr: user_id
+        non_additive_dimension:
+          name: subscription_day
+          window_choice: max

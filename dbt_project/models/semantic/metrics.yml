@@ -1,0 +1,81 @@
+metrics:
+  # ---- building blocks ----
+  - name: prompts_sent
+    label: Prompts sent
+    description: Prompts sent by non-internal users.
+    type: simple
+    type_params: {measure: prompt_count}
+    filter: "{{ Dimension('prompt__is_internal_user') }} = false"
+
+  - name: successful_prompts
+    label: Successful prompts
+    description: Prompts by non-internal users where any attempt succeeded.
+    type: simple
+    type_params: {measure: successful_prompt_count}
+    filter: "{{ Dimension('prompt__is_internal_user') }} = false"
+
+  - name: signups
+    label: Signups
+    description: New non-internal user accounts.
+    type: simple
+    type_params: {measure: signup_count}
+    filter: "{{ Dimension('user__is_internal') }} = false"
+
+  - name: signups_converted_30d
+    label: Signups converted to paid within 30 days
+    type: simple
+    type_params: {measure: converted_30d_count}
+    filter: "{{ Dimension('user__is_internal') }} = false"
+
+  - name: projects_started
+    label: Projects started
+    description: Projects with a first prompt from a non-internal user.
+    type: simple
+    type_params: {measure: project_count}
+
+  - name: projects_deployed_14d
+    label: Projects deployed within 14 days
+    type: simple
+    type_params: {measure: deployed_14d_count}
+
+  # ---- the 5 headline metrics ----
+  - name: weekly_active_builders
+    label: Weekly active builders
+    description: >
+      Distinct non-internal users who sent at least one prompt. Query with metric_time__week.
+    type: simple
+    type_params: {measure: distinct_builders}
+    filter: "{{ Dimension('prompt__is_internal_user') }} = false"
+
+  - name: generation_success_rate
+    label: Generation success rate
+    description: >
+      Successful prompts / prompts sent, non-internal users, retried failures counted once.
+    type: ratio
+    type_params:
+      numerator: successful_prompts
+      denominator: prompts_sent
+
+  - name: prompt_to_deploy_conversion
+    label: Prompt-to-deploy conversion
+    description: >
+      Projects deployed within 14 days of their first prompt / projects started, by start date.
+    type: ratio
+    type_params:
+      numerator: projects_deployed_14d
+      denominator: projects_started
+
+  - name: mrr
+    label: MRR (EUR)
+    description: >
+      Monthly recurring revenue at the end of the period (last day), refunds and internal users excluded.
+    type: simple
+    type_params: {measure: mrr_eur_sum}
+
+  - name: free_to_paid_conversion
+    label: Free-to-paid conversion (30 days)
+    description: Signups who started paying within 30 days / signups, by signup date.
+    type: ratio
+    type_params:
+      numerator: signups_converted_30d
+      denominator: signups
