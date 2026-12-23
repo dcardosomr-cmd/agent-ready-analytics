@@ -7,3 +7,4 @@ logs/
 **/.DS_Store
 target/
 dbt_packages/
+data/raw/
