@@ -3,53 +3,91 @@ version: 2
 models:
   - name: dim_users
     description: >
-      One row per user, including internal users (filter with is_internal = false).
-      Synonyms: customers, accounts, builders. current_plan is 'free' when the user has no
-      active paid period. converted_within_30d is true if the first paid period (refunds
-      excluded) started within 30 days of signup; use it for free-to-paid conversion.
+      GRAIN: one row per user account, including internal employee and test accounts.
+      ALWAYS filter is_internal = false for any business metric.
+      Use this table for signups, plans, countries and free-to-paid conversion.
     config:
       contract: {enforced: true}
+      meta:
+        grain: one row per user
+        primary_key: user_id
+        default_filter: "is_internal = false"
+        synonyms: [users, customers, accounts, builders, signups]
+        caveats:
+          - Internal users (employees and test accounts) are included; filter them out.
+          - current_plan is 'free' when the user has no active paid subscription today.
+          - Refunded subscriptions never count as paid (first_paid_at ignores them).
+        example_questions:
+          - How many users signed up in September 2026, excluding internal users?
+          - What share of users who signed up in August converted to paid within 30 days?
+          - How many current Teams customers are there by country?
     columns:
       - name: user_id
+        description: Unique user identifier (format usr_00001).
         data_type: varchar
         constraints: [{type: not_null}, {type: primary_key}]
         data_tests: [unique, not_null]
       - name: signup_at
+        description: When the account was created, in UTC. Use for signup counts and cohorts.
         data_type: timestamp
       - name: email_domain
+        description: Domain of the user's email (gmail.com, company domains). Not personal data.
         data_type: varchar
       - name: country_code
+        description: ISO 3166-1 alpha-2 country code (PT, FR, SE ...).
         data_type: varchar
       - name: is_internal
-        data_type: boolean
         description: True for employees and test accounts. Exclude these from every business metric.
+        data_type: boolean
       - name: first_paid_at
+        description: Start of the user's first paid subscription period that was not refunded. Null if never paid.
         data_type: timestamp
       - name: current_plan
+        description: Plan today - 'free', 'pro' (EUR 25/month) or 'teams' (EUR 50/month).
         data_type: varchar
         data_tests:
           - accepted_values:
               arguments:
                 values: ['free', 'pro', 'teams']
       - name: converted_within_30d
+        description: >
+          True if first_paid_at is within 30 days of signup_at. Free-to-paid conversion rate =
+          avg(converted_within_30d) over non-internal users in a signup cohort.
         data_type: boolean
 
   - name: fct_generations
     description: >
-      One row per prompt. Retried failures are already collapsed: is_successful is true if any
-      attempt for the prompt succeeded. Generation success rate = avg(is_successful) over
-      non-internal users. Do NOT compute success rate from raw generation rows; that
-      double-counts retries. Synonyms: AI responses, builds, outputs.
+      GRAIN: one row per prompt. Every AI generation attempt for a prompt is collapsed into one row,
+      so a failure that was retried and then succeeded counts as ONE success.
+      Generation success rate = avg(is_successful) with is_internal_user = false.
+      NEVER compute success rate from raw generation attempts; that double-counts retries
+      (about 88% on raw attempts vs about 99.7% here).
     config:
       contract: {enforced: true}
+      meta:
+        grain: one row per prompt
+        primary_key: prompt_id
+        default_filter: "is_internal_user = false"
+        synonyms: [generations, AI responses, builds, outputs, prompts]
+        caveats:
+          - Retries are already collapsed; do not deduplicate again.
+          - generated_at is the time of the first attempt.
+          - model_name is the model used on the final attempt.
+        example_questions:
+          - What was the generation success rate in October 2026?
+          - Which model has the highest share of prompts that needed a retry?
+          - How many prompts did non-internal users send per week?
     columns:
       - name: prompt_id
+        description: Unique prompt identifier. One row per prompt.
         data_type: varchar
         constraints: [{type: not_null}, {type: primary_key}]
         data_tests: [unique, not_null]
       - name: project_id
+        description: The project the prompt was sent in. Joins to fct_deployments.project_id.
         data_type: varchar
       - name: user_id
+        description: Who sent the prompt. Joins to dim_users.user_id.
         data_type: varchar
         data_tests:
           - relationships:
@@ -57,57 +95,95 @@ models:
                 to: ref('dim_users')
                 field: user_id
       - name: generated_at
+        description: Time of the first generation attempt for this prompt, in UTC.
         data_type: timestamp
-        description: Time of the first attempt, in UTC.
       - name: attempt_count
+        description: Number of generation attempts for the prompt (1 = no retry).
         data_type: bigint
       - name: was_retried
+        description: True if the prompt needed more than one attempt.
         data_type: boolean
       - name: is_successful
+        description: True if any attempt for this prompt succeeded.
         data_type: boolean
       - name: model_name
+        description: Model used on the final attempt (model-fast or model-large).
         data_type: varchar
-        description: Model used on the final attempt.
       - name: is_internal_user
+        description: True if the prompt came from an internal user. Filter to false for business metrics.
         data_type: boolean
 
   - name: fct_deployments
     description: >
-      One row per deployment of a project. A project can be deployed many times; for
-      prompt-to-deploy conversion use the first deployment per project. Synonyms: publishes, launches.
+      GRAIN: one row per deployment. A project can be deployed many times.
+      For prompt-to-deploy conversion use the FIRST deployment per project, within 14 days
+      of the project's first prompt, excluding internal users.
     config:
       contract: {enforced: true}
+      meta:
+        grain: one row per deployment
+        primary_key: deployment_id
+        default_filter: "is_internal_user = false"
+        synonyms: [deploys, deployments, publishes, launches, go-lives]
+        caveats:
+          - Many rows per project; use min(deployed_at) per project for "first deploy".
+        example_questions:
+          - How many projects were deployed for the first time in November 2026?
+          - What is the median number of deployments per deployed project?
     columns:
       - name: deployment_id
+        description: Unique deployment identifier.
         data_type: varchar
         constraints: [{type: not_null}, {type: primary_key}]
         data_tests: [unique, not_null]
       - name: project_id
+        description: The deployed project. Joins to fct_generations.project_id.
         data_type: varchar
       - name: user_id
+        description: Owner of the project. Joins to dim_users.user_id.
         data_type: varchar
       - name: deployed_at
+        description: When the deployment happened, in UTC.
         data_type: timestamp
       - name: is_internal_user
+        description: True if the project owner is internal. Filter to false for business metrics.
         data_type: boolean
 
   - name: fct_subscription_daily
     description: >
-      One row per paying non-internal user per day. MRR on a day = sum(mrr_eur) for that day.
-      Refunded periods are already excluded. Synonyms: revenue, recurring revenue, paying customers.
+      GRAIN: one row per paying user per day. Internal users and refunded periods are already excluded.
+      MRR on a day = sum(mrr_eur) for that day. Paying customers on a day = count(distinct user_id).
+      For a month, use the value on the LAST day of the month, never the sum over the days.
     config:
       contract: {enforced: true}
+      meta:
+        grain: one row per paying user per day
+        primary_key: [day, user_id]
+        default_filter: none (internal users and refunds already removed)
+        synonyms: [MRR, revenue, recurring revenue, paying customers, subscribers]
+        caveats:
+          - Do NOT sum mrr_eur across days; MRR is a point-in-time value.
+          - Free users do not appear in this table.
+        example_questions:
+          - What was MRR on 30 November 2026?
+          - How did MRR change between the end of October and the end of November?
+          - How many paying Teams customers were there on the last day of the data?
     columns:
       - name: day
+        description: Calendar day (UTC).
         data_type: date
         data_tests: [not_null]
       - name: user_id
+        description: Paying user. Joins to dim_users.user_id.
         data_type: varchar
       - name: subscription_period_id
+        description: The subscription period active on this day.
         data_type: varchar
       - name: plan
+        description: Plan active on this day - 'pro' or 'teams'.
         data_type: varchar
       - name: mrr_eur
+        description: Monthly recurring revenue from this user on this day, in EUR.
         data_type: double
     data_tests:
       - dbt_utils.unique_combination_of_columns:
