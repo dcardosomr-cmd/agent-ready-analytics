@@ -74,7 +74,7 @@ models:
           - generated_at is the time of the first attempt.
           - model_name is the model used on the final attempt.
         example_questions:
-          - What was the generation success rate in October 2026?
+          - What was the generation success rate in September 2026?
           - Which model has the highest share of prompts that needed a retry?
           - How many prompts did non-internal users send per week?
     columns:
@@ -128,7 +128,7 @@ models:
         caveats:
           - Many rows per project; use min(deployed_at) per project for "first deploy".
         example_questions:
-          - How many projects were deployed for the first time in November 2026?
+          - How many projects were deployed for the first time in September 2026?
           - What is the median number of deployments per deployed project?
     columns:
       - name: deployment_id
@@ -165,8 +165,8 @@ models:
           - Do NOT sum mrr_eur across days; MRR is a point-in-time value.
           - Free users do not appear in this table.
         example_questions:
-          - What was MRR on 30 November 2026?
-          - How did MRR change between the end of October and the end of November?
+          - What was MRR on 31 August 2026?
+          - How did MRR change between the end of August and the end of September?
           - How many paying Teams customers were there on the last day of the data?
     columns:
       - name: day

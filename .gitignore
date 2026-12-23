@@ -1,0 +1,9 @@
+
+# local files that never belong in the repo
+*.duckdb
+*.duckdb.wal
+logs/
+.DS_Store
+**/.DS_Store
+target/
+dbt_packages/
