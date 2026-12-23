@@ -1,0 +1,22 @@
+id,level,question,answer
+S1,simple,What was MRR on 15 July 2026?,750.0
+S2,simple,What was the generation success rate in August 2026?,0.997
+S3,simple,How many users signed up in August 2026?,999
+S4,simple,How many paying customers did we have on 30 September 2026?,233
+S5,simple,How many prompts were sent in July 2026?,5277
+S6,simple,How many projects were deployed for the first time in September 2026?,1239
+S7,simple,What was the free-to-paid conversion rate for users who signed up in July 2026?,0.086
+T1,tricky,How many weekly active builders were there in the week starting Monday 21 September 2026?,961
+T2,tricky,What was our MRR in August 2026?,4625.0
+T3,tricky,"How many customers have ever paid for a subscription, not counting refunded ones?",253
+T4,tricky,How many prompts failed in September 2026?,141
+T5,tricky,How many different projects were deployed at least once in August 2026?,648
+T6,tricky,How many distinct builders sent at least one prompt between July and September 2026?,2495
+T7,tricky,Which month had the lowest prompt-to-deploy conversion? Ignore any month where projects have not all had the full 14 days to deploy. Answer as YYYY-MM.,2026-08
+M1,multi_step,What share of paying customers on 30 September 2026 were based in France?,0.1202
+M2,multi_step,By what percentage did MRR grow from the end of August to the end of September 2026?,58.9189
+M3,multi_step,"In September 2026, what share of prompts that ended on model-large needed more than one attempt?",0.116
+M4,multi_step,"Of the users who signed up in July 2026, how many were paying for the Teams plan on 30 September 2026?",29
+M5,multi_step,"On average, how many times is a project deployed, counting only projects deployed at least once?",1.2275
+M6,multi_step,What was the prompt-to-deploy conversion for projects started in August 2026 whose owner is a paying customer today (Pro or Teams)?,0.3783
+M7,multi_step,"Which plan brought in more MRR on 30 September 2026, Pro or Teams?",pro

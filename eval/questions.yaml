@@ -1,0 +1,191 @@
+# 20 evaluation questions. Data covers 1 July to 30 September 2026.
+# answer_sql runs against the marts in dbt_project/warehouse.duckdb and is the answer key.
+# Scoring: numbers correct within 1%; text must match exactly.
+
+questions:
+  # ---------- SIMPLE: one metric, one filter ----------
+  - id: S1
+    level: simple
+    question: What was MRR on 15 July 2026?
+    answer_type: number
+    answer_sql: |
+      select sum(mrr_eur) from main.fct_subscription_daily where day = date '2026-07-15'
+
+  - id: S2
+    level: simple
+    question: What was the generation success rate in August 2026?
+    answer_type: number
+    answer_sql: |
+      select avg(is_successful::int) from main.fct_generations
+      where not is_internal_user and generated_at >= '2026-08-01' and generated_at < '2026-09-01'
+
+  - id: S3
+    level: simple
+    question: How many users signed up in August 2026?
+    answer_type: number
+    answer_sql: |
+      select count(*) from main.dim_users
+      where not is_internal and signup_at >= '2026-08-01' and signup_at < '2026-09-01'
+
+  - id: S4
+    level: simple
+    question: How many paying customers did we have on 30 September 2026?
+    answer_type: number
+    answer_sql: |
+      select count(distinct user_id) from main.fct_subscription_daily where day = date '2026-09-30'
+
+  - id: S5
+    level: simple
+    question: How many prompts were sent in July 2026?
+    answer_type: number
+    answer_sql: |
+      select count(*) from main.fct_generations
+      where not is_internal_user and generated_at >= '2026-07-01' and generated_at < '2026-08-01'
+
+  - id: S6
+    level: simple
+    question: How many projects were deployed for the first time in September 2026?
+    answer_type: number
+    answer_sql: |
+      select count(*) from main.dim_projects
+      where first_deployed_at >= '2026-09-01' and first_deployed_at < '2026-10-01'
+
+  - id: S7
+    level: simple
+    question: What was the free-to-paid conversion rate for users who signed up in July 2026?
+    answer_type: number
+    answer_sql: |
+      select avg(converted_within_30d::int) from main.dim_users
+      where not is_internal and signup_at >= '2026-07-01' and signup_at < '2026-08-01'
+
+  # ---------- TRICKY: the raw data hides the definition ----------
+  - id: T1
+    level: tricky
+    trap: weekly grain (not monthly), internal users
+    question: How many weekly active builders were there in the week starting Monday 21 September 2026?
+    answer_type: number
+    answer_sql: |
+      select count(distinct user_id) from main.fct_generations
+      where not is_internal_user and generated_at >= '2026-09-21' and generated_at < '2026-09-28'
+
+  - id: T2
+    level: tricky
+    trap: MRR is a point-in-time value; summing it over days is wrong
+    question: What was our MRR in August 2026?
+    answer_type: number
+    answer_sql: |
+      select sum(mrr_eur) from main.fct_subscription_daily where day = date '2026-08-31'
+
+  - id: T3
+    level: tricky
+    trap: refunded subscriptions do not count as paid; internal users
+    question: How many customers have ever paid for a subscription, not counting refunded ones?
+    answer_type: number
+    answer_sql: |
+      select count(*) from main.dim_users where not is_internal and first_paid_at is not null
+
+  - id: T4
+    level: tricky
+    trap: retried failures; a prompt only failed if no attempt succeeded
+    question: How many prompts failed in September 2026?
+    answer_type: number
+    answer_sql: |
+      select count(*) from main.fct_generations
+      where not is_internal_user and not is_successful
+        and generated_at >= '2026-09-01' and generated_at < '2026-10-01'
+
+  - id: T5
+    level: tricky
+    trap: projects are deployed many times; count projects, not deployments
+    question: How many different projects were deployed at least once in August 2026?
+    answer_type: number
+    answer_sql: |
+      select count(distinct project_id) from main.fct_deployments
+      where not is_internal_user and deployed_at >= '2026-08-01' and deployed_at < '2026-09-01'
+
+  - id: T6
+    level: tricky
+    trap: employees and test accounts must be excluded
+    question: How many distinct builders sent at least one prompt between July and September 2026?
+    answer_type: number
+    answer_sql: |
+      select count(distinct user_id) from main.fct_generations where not is_internal_user
+
+  - id: T7
+    level: tricky
+    trap: right censoring; September projects have not had their full 14 days
+    question: >
+      Which month had the lowest prompt-to-deploy conversion? Ignore any month where projects
+      have not all had the full 14 days to deploy. Answer as YYYY-MM.
+    answer_type: text
+    answer_sql: |
+      select strftime(first_prompt_at, '%Y-%m') from main.dim_projects
+      where first_prompt_at < '2026-09-01'
+      group by 1 order by avg(deployed_within_14d::int) asc limit 1
+
+  # ---------- MULTI-STEP: compare, rank or join ----------
+  - id: M1
+    level: multi_step
+    question: What share of paying customers on 30 September 2026 were based in France?
+    answer_type: number
+    answer_sql: |
+      select avg((u.country_code = 'FR')::int) from main.fct_subscription_daily s
+      join main.dim_users u using (user_id)
+      where s.day = date '2026-09-30'
+
+  - id: M2
+    level: multi_step
+    question: By what percentage did MRR grow from the end of August to the end of September 2026?
+    answer_type: number
+    answer_sql: |
+      select 100.0 * (sum(mrr_eur) filter (where day = date '2026-09-30')
+                    - sum(mrr_eur) filter (where day = date '2026-08-31'))
+                   / sum(mrr_eur) filter (where day = date '2026-08-31')
+      from main.fct_subscription_daily
+
+  - id: M3
+    level: multi_step
+    question: >
+      In September 2026, what share of prompts that ended on model-large needed more than one attempt?
+    answer_type: number
+    answer_sql: |
+      select avg(was_retried::int) from main.fct_generations
+      where not is_internal_user and model_name = 'model-large'
+        and generated_at >= '2026-09-01' and generated_at < '2026-10-01'
+
+  - id: M4
+    level: multi_step
+    question: Of the users who signed up in July 2026, how many were paying for the Teams plan on 30 September 2026?
+    answer_type: number
+    answer_sql: |
+      select count(distinct s.user_id) from main.fct_subscription_daily s
+      join main.dim_users u using (user_id)
+      where s.day = date '2026-09-30' and s.plan = 'teams'
+        and u.signup_at >= '2026-07-01' and u.signup_at < '2026-08-01'
+
+  - id: M5
+    level: multi_step
+    question: On average, how many times is a project deployed, counting only projects deployed at least once?
+    answer_type: number
+    answer_sql: |
+      select count(*) * 1.0 / count(distinct project_id) from main.fct_deployments where not is_internal_user
+
+  - id: M6
+    level: multi_step
+    question: >
+      What was the prompt-to-deploy conversion for projects started in August 2026
+      whose owner is a paying customer today (Pro or Teams)?
+    answer_type: number
+    answer_sql: |
+      select avg(p.deployed_within_14d::int) from main.dim_projects p
+      join main.dim_users u using (user_id)
+      where u.current_plan in ('pro', 'teams')
+        and p.first_prompt_at >= '2026-08-01' and p.first_prompt_at < '2026-09-01'
+
+  - id: M7
+    level: multi_step
+    question: Which plan brought in more MRR on 30 September 2026, Pro or Teams?
+    answer_type: text
+    answer_sql: |
+      select plan from main.fct_subscription_daily where day = date '2026-09-30'
+      group by 1 order by sum(mrr_eur) desc limit 1
